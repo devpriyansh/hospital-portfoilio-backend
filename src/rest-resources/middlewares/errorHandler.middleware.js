@@ -1,89 +1,52 @@
 import { StatusCodes } from 'http-status-codes'
-import _ from 'lodash'
-import { InternalServerErrorType } from '../../libs/errorTypes'
-import { isTrustedError } from '../../utils/error.utils'
-
-// import sentry
-import * as Sentry from '@sentry/node'
+import Logger from '../../libs/logger.js'
 
 /**
+ * Global Express error handler middleware.
+ * Produces a consistent `{ success, message, traceId }` JSON response.
  *
- * @memberof Rest Middleware
- * @export
- * @name errorHandlerMiddleware
  * @param {*} err
  * @param {import('express').Request} req
  * @param {import('express').Response} res
  * @param {import('express').NextFunction} next
  */
+// eslint-disable-next-line no-unused-vars
 export default function errorHandlerMiddleware (err, req, res, next) {
-  if (!(err instanceof Array)) {
-    err = [err]
-  }
+  const traceId = req?.context?.traceId || null
 
-  if (err instanceof Array && !_.isEmpty(err)) {
-    let errorsAreTrusted = true
-    let responseStatusCode
-    const responseErrors = []
+  // Normalise to a single error object
+  const error = Array.isArray(err) ? err[0] : err
 
-    err.forEach(error => {
-      // Only send UNEXPECTED errors to Sentry
-      if (!isTrustedError(error)) {
-        Sentry.captureException(error)
-      }
+  // Determine if it's an operational (expected) error
+  const isOperational = error?.isOperational || false
+  const statusCode = error?.statusCode || StatusCodes.INTERNAL_SERVER_ERROR
+  const message = error?.customMessage || error?.description || error?.message || 'An unexpected error occurred'
 
-      const description = error.customMessage || error.description
+  Logger.error('RequestError', {
+    message,
+    context: {
+      traceId,
+      path: req.path,
+      method: req.method,
+      query: req.query,
+      params: req.params,
+      body: req.body
+    },
+    exception: isOperational ? undefined : error
+  })
 
-      req?.context?.logger.error(
-        (error.name || InternalServerErrorType.name) + `In ${req.path}`,
-        {
-          message: error.message || description,
-          context: {
-            traceId: req?.context?.traceId,
-            query: req.query,
-            params: req.params,
-            body: req.body
-          },
-          fault: error.fields
-        })
-      if (!isTrustedError(error)) {
-        errorsAreTrusted = false
-      }
-      responseStatusCode = error.statusCode
-      responseErrors.push({
-        ..._.pick(error, ['name', 'errorCode', 'fields']),
-        description
-      })
+  if (isOperational) {
+    return res.status(statusCode).json({
+      success: false,
+      message,
+      traceId
     })
-
-    if (!errorsAreTrusted) {
-      res
-        .status(StatusCodes.INTERNAL_SERVER_ERROR)
-        .send({
-          data: {},
-          errors: [{
-            traceId: req?.context?.traceId,
-            ..._.pick(InternalServerErrorType, ['name', 'description', 'errorCode'])
-          }]
-        })
-    } else if (errorsAreTrusted) {
-      res.status(responseStatusCode || StatusCodes.BAD_REQUEST).send({ data: {}, errors: responseErrors })
-    }
-  } else {
-    req?.context?.logger.error(
-      err.name || InternalServerErrorType.name + `In ${req.path}`,
-      {
-        message: 'Empty errors array passed',
-        context: { traceId: req?.context?.traceId }
-      })
-    res
-      .status(StatusCodes.INTERNAL_SERVER_ERROR)
-      .send({
-        data: {},
-        errors: [{
-          traceId: req?.context?.traceId,
-          ..._.pick(InternalServerErrorType, ['name', 'description', 'errorCode'])
-        }]
-      })
   }
+
+  // For unexpected errors, don't leak internals
+  return res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({
+    success: false,
+    message: 'Internal server error. Please try again later.',
+    traceId
+  })
 }

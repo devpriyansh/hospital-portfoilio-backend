@@ -1,7 +1,7 @@
 {
-  "name": "User Mobile backend",
+  "name": "novacare-hospital-backend",
   "version": "1.0.0",
-  "description": "",
+  "description": "NovaCare Medical Center REST API",
   "main": "index.js",
   "scripts": {
     "prepare": "husky install",
@@ -10,7 +10,9 @@
     "lint": "standard --fix",
     "start:dev": "nodemon --exec npm run babel-node -- ./index.js",
     "test": "echo \"Error: no test specified\" && exit 1",
-    "sequelize": "npm run babel-node node_modules/.bin/sequelize-cli"
+    "db:create-tables": "npm run babel-node -- ./create_tables.js",
+    "db:seed": "npm run babel-node -- ./seed.js",
+    "db:setup": "npm run db:create-tables && npm run db:seed"
   },
   "author": "",
   "license": "ISC",
@@ -43,6 +45,7 @@
     "cors": "2.8.5",
     "cross-env": "^10.1.0",
     "express": "5.1.0",
+    "express-rate-limit": "^8.6.0",
     "firebase-admin": "^13.5.0",
     "flatted": "3.3.3",
     "google-auth-library": "^10.4.0",
@@ -59,7 +62,7 @@
     "node-app-attest": "^0.0.8",
     "node-blob": "^0.0.2",
     "node-fetch": "^3.3.2",
-    "nodemailer": "^7.0.7",
+    "nodemailer": "^7.0.13",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "passport-local": "1.0.0",
@@ -72,7 +75,8 @@
     "socket.io-client": "4.8.1",
     "uuid": "13.0.0",
     "winston": "3.18.3",
-    "ws": "^8.20.1"
+    "ws": "^8.20.1",
+    "xss": "^1.0.15"
   },
   "devDependencies": {
     "@babel/cli": "7.28.3",
