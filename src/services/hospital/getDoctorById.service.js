@@ -1,6 +1,6 @@
 import db from '../../db/models/index.js'
 
-const { Doctor, DoctorSchedule, Service } = db
+const { Doctor, Service } = db
 
 /**
  * Fetches a single doctor by primary key with full schedule.
@@ -15,11 +15,6 @@ export async function getDoctorById (id) {
         model: Service,
         as: 'service',
         attributes: ['id', 'name', 'slug', 'iconName', 'description']
-      },
-      {
-        model: DoctorSchedule,
-        as: 'schedules',
-        attributes: ['dayOfWeek', 'slots']
       }
     ]
   })
